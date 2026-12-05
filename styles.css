@@ -270,6 +270,7 @@ button:not(:disabled) { cursor: pointer; }
   vector-effect: non-scaling-stroke;
   cursor: pointer;
   transition: fill 130ms ease, opacity 130ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .map-choice[data-shade="0"] { fill: color-mix(in srgb, var(--land, #d9e3ed), #fff 13%); }
@@ -293,6 +294,28 @@ button:not(:disabled) { cursor: pointer; }
 .map-base { pointer-events: none; }
 .map-locked .map-choice { cursor: grab; }
 
+#guess-arrow {
+  fill: #972f49;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.map-guess-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  border: 1px solid #edc5cc;
+  border-radius: 8px;
+  background: #fff1ed;
+  color: #852d44;
+  font-size: .875rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+
 @media (hover: hover) {
   .map-viewport:not(.is-dragging):not(.map-locked) .map-choice:hover {
     fill: #a88fed;
@@ -301,7 +324,10 @@ button:not(:disabled) { cursor: pointer; }
     opacity: 1;
   }
 
-  .map-viewport:not(.is-dragging):not(.map-locked) .map-choice.is-wrong:hover { fill: #f19291; }
+  .map-viewport:not(.is-dragging):not(.map-locked) .map-choice.is-wrong:hover {
+    fill: #f19291;
+    stroke: #983e47;
+  }
 }
 
 .north-america { --land: var(--peach); }

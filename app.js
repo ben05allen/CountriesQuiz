@@ -5,9 +5,21 @@ const get = id => document.getElementById(id);
 const worldMap = get('world-map');
 const mapViewport = get('map-viewport');
 const mapLocation = get('map-location');
+const guessArrow = get('guess-arrow');
+const guessArrowShape = get('guess-arrow-shape');
+const guessLabel = get('guess-label');
 const roundLength = 10;
 const firstGame = ['BRA', 'JPN', 'EGY', 'CAN', 'AUS', 'FRA', 'IND', 'ZAF', 'MEX', 'FIN'];
 const numberFormat = new Intl.NumberFormat('en');
+const compassPoints = [
+  ['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southeast'],
+  ['S', 'south'], ['SW', 'southwest'], ['W', 'west'], ['NW', 'northwest'],
+];
+const distanceBands = [
+  { label: 'Close', limit: 0.12, length: 32, message: 'You’re close!' },
+  { label: 'Mid', limit: 0.30, length: 56, message: 'You’re a medium distance away.' },
+  { label: 'Far', limit: Infinity, length: 82, message: 'You’re far away.' },
+];
 
 const countries = new Map();
 const markers = [];
@@ -149,6 +161,10 @@ function updateView() {
   const radius = Math.min(4.5, 2.2 + (zoom - 1) * 0.5) * unit;
   for (const marker of markers) marker.setAttribute('r', radius);
   mapLocation.setAttribute('transform', `translate(${mapLocation.dataset.point || '0 0'}) scale(${unit})`);
+  if (game.wrong) {
+    const { point, angle } = game.wrong;
+    guessArrow.setAttribute('transform', `translate(${point.join(' ')}) scale(${unit}) rotate(${angle})`);
+  }
 
   get('zoom-out').disabled = zoom === 1;
   get('zoom-in').disabled = zoom === 16;
@@ -175,10 +191,11 @@ function resetView() {
 function updateMapChoices() {
   const target = game.rounds[game.index];
   const locked = game.finished || Boolean(game.results[game.index]);
+  const wrong = game.wrong;
   mapViewport.classList.toggle('map-locked', locked);
   for (const country of countries.values()) {
     const isAnswer = !game.finished && locked && country === target;
-    const isWrong = !locked && country === game.wrong;
+    const isWrong = !locked && country === wrong?.country;
     const isMuted = !locked && game.hint && country.region !== target.region && !isWrong;
 
     country.shape.setAttribute('aria-disabled', String(locked));
@@ -192,6 +209,15 @@ function updateMapChoices() {
   const showLocation = target && game.results[game.index] && !game.finished;
   mapLocation.setAttribute('visibility', showLocation ? 'visible' : 'hidden');
   if (showLocation) mapLocation.dataset.point = target.point.join(' ');
+
+  guessArrow.setAttribute('visibility', wrong ? 'visible' : 'hidden');
+  guessLabel.hidden = !wrong;
+  if (wrong) {
+    const { abbreviation, band } = wrong;
+    const shoulder = 12 - band.length;
+    guessArrowShape.setAttribute('d', `M -3 -6 V ${shoulder} H -9 L 0 ${-band.length} L 9 ${shoulder} H 3 V -6 Z`);
+    guessLabel.textContent = `${abbreviation} · ${band.label}`;
+  }
   updateView();
 }
 
@@ -253,19 +279,30 @@ function startGame({ random = false, focus = false } = {}) {
   showQuestion(focus);
 }
 
+function getGuessClue(point, target) {
+  const dx = target[0] - point[0];
+  const dy = target[1] - point[1];
+  const octant = (Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8;
+  const [abbreviation, direction] = compassPoints[octant];
+  const relativeDistance = Math.hypot(dx, dy) / atlas.width;
+  const band = distanceBands.find(({ limit }) => relativeDistance <= limit);
+  return { point, angle: octant * 45, abbreviation, direction, band };
+}
+
 function showFeedback() {
   const feedback = get('feedback');
   const region = game.rounds[game.index].region;
-  const message = game.wrong
-    ? `That’s ${game.wrong.name}. Try again!`
+  const wrong = game.wrong;
+  const message = wrong
+    ? `That’s ${wrong.country.name}. Look ${wrong.direction} (${wrong.abbreviation}). ${wrong.band.message}`
     : `Look in ${region}.`;
-  feedback.hidden = !game.wrong && !game.hint;
+  feedback.hidden = !wrong && !game.hint;
   feedback.textContent = feedback.hidden ? '' : message;
-  feedback.classList.toggle('is-wrong', Boolean(game.wrong));
+  feedback.classList.toggle('is-wrong', Boolean(wrong));
   get('announcement').textContent = feedback.textContent;
 }
 
-function chooseCountry(country, keyboard = false) {
+function chooseCountry(country, { keyboard = false, point = country.point } = {}) {
   if (game.finished || game.results[game.index]) return;
 
   setKeyboardCountry(country);
@@ -274,7 +311,7 @@ function chooseCountry(country, keyboard = false) {
     return;
   }
 
-  game.wrong = country;
+  game.wrong = { country, ...getGuessClue(point, game.rounds[game.index].point) };
   game.streak = 0;
   showFeedback();
   updateProgress();
@@ -284,6 +321,7 @@ function chooseCountry(country, keyboard = false) {
 function finishRound(result, keyboard) {
   const country = game.rounds[game.index];
   const solved = result === 'solved';
+  game.wrong = null;
   game.results[game.index] = result;
   if (solved) {
     game.score += 1;
@@ -365,7 +403,14 @@ worldMap.addEventListener('pointerleave', event => {
 worldMap.addEventListener('click', event => {
   if (dragged && event.detail !== 0) return;
   const country = countries.get(event.target.dataset.country);
-  if (country) chooseCountry(country, event.detail === 0);
+  if (!country) return;
+  if (event.detail === 0) {
+    chooseCountry(country, { keyboard: true });
+    return;
+  }
+
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(worldMap.getScreenCTM().inverse());
+  chooseCountry(country, { point: [point.x, point.y] });
 });
 
 const arrowDirections = {
@@ -384,7 +429,7 @@ worldMap.addEventListener('keydown', event => {
     moveKeyboardCountry(country, ...direction);
   } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    chooseCountry(country, true);
+    chooseCountry(country, { keyboard: true });
   }
 });
 

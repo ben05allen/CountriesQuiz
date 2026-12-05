@@ -24,6 +24,8 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. Press Ctrl+
 
 Each quiz has ten countries. Choose a country on the map to earn a point and see its capital and population. A hint highlights the continent. Skipping reveals the answer and its facts. The first quiz starts with ten familiar countries, and **Play again** draws a new set from 193 countries.
 
+After a wrong guess, an arrow points toward the answer using one of eight compass directions. Short, medium, and long arrows mean close, mid-distance, and far on the map.
+
 Use the zoom buttons and drag to look around. With a keyboard, Tab into the map, use the arrow keys to move between countries, and press Enter or Space to choose.
 
 ## Data sources
