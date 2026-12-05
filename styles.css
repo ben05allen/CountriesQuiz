@@ -12,6 +12,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Noto Sans JP";
+  src: url("assets/fonts/noto-sans-jp.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --ink: #22223b;
@@ -26,9 +33,16 @@
   --yellow: #f0d185;
   --rose: #eeb1b2;
   --sky: #a8c8ef;
-  font: 400 100%/1.5 "DM Sans", system-ui, sans-serif;
+  --body-font: "DM Sans", system-ui, sans-serif;
+  --heading-font: "Bricolage Grotesque", system-ui, sans-serif;
+  font: 400 100%/1.5 var(--body-font);
   color: var(--ink);
   background: var(--canvas);
+}
+
+:root[lang="ja"] {
+  --body-font: "Noto Sans JP", system-ui, sans-serif;
+  --heading-font: var(--body-font);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -81,6 +95,8 @@ button:not(:disabled) { cursor: pointer; }
   justify-content: space-between;
 }
 
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
 .brand {
   display: flex;
   gap: 11px;
@@ -123,17 +139,20 @@ button:not(:disabled) { cursor: pointer; }
 .button .icon { width: 18px; height: 18px; }
 .button:disabled { opacity: .52; }
 
-.button-help, .button-small {
+.button-language, .button-help, .button-small {
   background: #fff;
   border-color: var(--line);
   color: #494b66;
 }
 
-.button-help:hover, .button-small:hover, .button-skip:hover {
+.button-language:hover, .button-help:hover, .button-small:hover, .button-skip:hover {
   background: #f6f4ff;
   border-color: #dcd3fa;
   color: var(--purple-dark);
 }
+
+.button-language { white-space: nowrap; }
+.button-language:lang(ja) { font-family: "Noto Sans JP", system-ui, sans-serif; }
 
 .button-small { min-height: 36px; padding: 7px 11px; }
 .button-small .icon { width: 16px; height: 16px; }
@@ -147,11 +166,11 @@ button:not(:disabled) { cursor: pointer; }
 }
 
 .intro h1 {
-  font: 800 clamp(2.75rem, 5vw, 4.25rem)/1 "Bricolage Grotesque", system-ui, sans-serif;
+  font: 800 clamp(2.75rem, 5vw, 4.25rem)/1 var(--heading-font);
   letter-spacing: -.043em;
 }
 
-.intro h1 span { color: var(--purple); }
+.intro h1 .title-accent { color: var(--purple); }
 .intro p { margin-top: 12px; color: var(--muted); font-size: 1.0625rem; }
 
 .stats { display: flex; gap: 11px; }
@@ -450,7 +469,7 @@ button:not(:disabled) { cursor: pointer; }
 .is-solved .prompt-kicker { color: #246843; }
 .country-title { display: flex; align-items: center; gap: 11px; }
 .country-title h3 {
-  font: 800 clamp(1.65rem, 3.2vw, 2.5rem)/1.05 "Bricolage Grotesque", system-ui, sans-serif;
+  font: 800 clamp(1.65rem, 3.2vw, 2.5rem)/1.05 var(--heading-font);
   letter-spacing: -.05em;
   overflow-wrap: anywhere;
 }
@@ -539,7 +558,7 @@ button:not(:disabled) { cursor: pointer; }
 .summary { text-align: center; padding-top: 4px; }
 .summary-icon { width: 55px; height: 55px; color: var(--purple-dark); background: #eee8ff; }
 .summary-icon .icon { width: 27px; height: 27px; }
-.summary h3 { font: 800 2rem/1.1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.05em; margin-top: 12px; }
+.summary h3 { font: 800 2rem/1.1 var(--heading-font); letter-spacing: -.05em; margin-top: 12px; }
 .summary p { color: var(--muted); margin-block: 8px 17px; }
 
 .game-footer {
@@ -561,12 +580,21 @@ button:not(:disabled) { cursor: pointer; }
 .help-dialog { width: min(440px, calc(100% - 30px)); padding: 22px; color: var(--ink); }
 .help-dialog::backdrop { background: #29203d70; }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.dialog-header h2 { flex: 1; font: 800 1.65rem/1.1 "Bricolage Grotesque", system-ui, sans-serif; }
+.dialog-header h2 { flex: 1; font: 800 1.65rem/1.1 var(--heading-font); }
 .dialog-close { width: 40px; padding: 6px; border-color: var(--line); }
 .dialog-close:hover { background: #f4efff; }
 .help-dialog ol { padding-inline-start: 24px; }
 .help-dialog li { padding-inline-start: 4px; margin-block: 8px; }
 .help-dialog > p { background: var(--canvas); border-radius: 10px; padding: 12px; margin-bottom: 15px; }
+
+:root[lang="ja"] .intro h1 {
+  font-size: clamp(2rem, 7.5vw, 4rem);
+  line-height: 1.18;
+  letter-spacing: -.025em;
+}
+
+:root[lang="ja"] .country-title h3 { line-height: 1.2; letter-spacing: 0; }
+:root[lang="ja"] .ocean-label { letter-spacing: .08em; }
 
 @media (max-width: 980px) {
   .shell { width: calc(100% - 44px); }
@@ -603,7 +631,16 @@ button:not(:disabled) { cursor: pointer; }
   .intro { gap: 13px; }
   .brand { font-size: 1.3rem; }
   .brand-icon { width: 36px; height: 36px; }
-  .button-help { padding-inline: 10px; }
+  .header-inner { gap: 8px; }
+  .button-language, .button-help { padding-inline: 9px; }
+  .button-help .help-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .stats { width: 100%; }
   .stat { flex: 1; padding: 7px 10px; }
   .stat .stat-icon { width: 33px; height: 33px; }

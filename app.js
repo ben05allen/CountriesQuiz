@@ -10,15 +10,12 @@ const guessArrowShape = get('guess-arrow-shape');
 const guessLabel = get('guess-label');
 const roundLength = 10;
 const firstGame = ['BRA', 'JPN', 'EGY', 'CAN', 'AUS', 'FRA', 'IND', 'ZAF', 'MEX', 'FIN'];
-const numberFormat = new Intl.NumberFormat('en');
-const compassPoints = [
-  ['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southeast'],
-  ['S', 'south'], ['SW', 'southwest'], ['W', 'west'], ['NW', 'northwest'],
-];
+const languagePreference = 'atlas-club-language';
+const compassPoints = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const distanceBands = [
-  { label: 'Close', limit: 0.12, length: 32, message: 'You’re close!' },
-  { label: 'Mid', limit: 0.30, length: 56, message: 'You’re a medium distance away.' },
-  { label: 'Far', limit: Infinity, length: 82, message: 'You’re far away.' },
+  { id: 'close', limit: 0.12, length: 32 },
+  { id: 'mid', limit: 0.30, length: 56 },
+  { id: 'far', limit: Infinity, length: 82 },
 ];
 
 const countries = new Map();
@@ -27,6 +24,8 @@ const progress = Array.from({ length: roundLength }, () => document.createElemen
 get('round-progress').append(...progress);
 
 let game;
+let language;
+let copy;
 let keyboardCountry;
 let drag;
 let dragged = false;
@@ -34,6 +33,48 @@ let zoom = 1;
 let centerX = atlas.width / 2;
 let centerY = atlas.height / 2;
 let view = { width: atlas.width, height: atlas.height };
+
+function preferredLanguage() {
+  try {
+    return localStorage.getItem(languagePreference);
+  } catch {
+    return null;
+  }
+}
+
+function countryName(country) {
+  return language === 'ja' ? (japanesePlaces[country.id]?.[0] ?? country.name) : country.name;
+}
+
+function setLanguage(newLanguage) {
+  language = newLanguage === 'ja' ? 'ja' : 'en';
+  copy = translations[language];
+  document.documentElement.lang = language;
+  document.title = copy.pageTitle;
+  document.querySelector('meta[name="description"]').content = copy.description;
+
+  const toggle = get('language-toggle');
+  toggle.lang = language === 'ja' ? 'en' : 'ja';
+  toggle.setAttribute('aria-label', copy.switchLanguageLabel);
+  get('language-label').textContent = copy.switchLanguage;
+
+  for (const element of document.querySelectorAll('[data-i18n]')) {
+    element.textContent = copy[element.dataset.i18n];
+  }
+  for (const element of document.querySelectorAll('[data-i18n-label]')) {
+    element.setAttribute('aria-label', copy[element.dataset.i18nLabel]);
+  }
+  for (const element of document.querySelectorAll('[data-region]')) {
+    element.textContent = copy.regions[element.dataset.region];
+  }
+  for (const element of get('map-oceans').children) {
+    element.textContent = copy.oceans[element.dataset.ocean];
+  }
+  for (const country of countries.values()) {
+    country.shape.setAttribute('aria-label', countryName(country));
+  }
+  if (game) renderGameText();
+}
 
 function svgElement(tag, attributes) {
   const element = document.createElementNS(svgNamespace, tag);
@@ -65,7 +106,6 @@ function drawWorld() {
 
     shape.setAttribute('data-country', feature.id);
     shape.setAttribute('role', 'button');
-    shape.setAttribute('aria-label', feature.name);
     shape.setAttribute('tabindex', '-1');
     const targets = [shape];
 
@@ -91,9 +131,9 @@ function drawWorld() {
       x: point[0],
       y: point[1],
       class: 'ocean-label',
+      'data-ocean': name,
       'text-anchor': 'middle',
     });
-    label.textContent = name;
     get('map-oceans').append(label);
   }
 
@@ -213,47 +253,72 @@ function updateMapChoices() {
   guessArrow.setAttribute('visibility', wrong ? 'visible' : 'hidden');
   guessLabel.hidden = !wrong;
   if (wrong) {
-    const { abbreviation, band } = wrong;
+    const { band } = wrong;
     const shoulder = 12 - band.length;
     guessArrowShape.setAttribute('d', `M -3 -6 V ${shoulder} H -9 L 0 ${-band.length} L 9 ${shoulder} H 3 V -6 Z`);
-    guessLabel.textContent = `${abbreviation} · ${band.label}`;
   }
   updateView();
 }
 
 function showQuestion(focus = false) {
   const country = game.rounds[game.index];
-  const name = get('country-name');
-  name.textContent = country.name;
   get('country-flag').src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(country.flag)}`;
   get('country-flag').hidden = false;
   get('country-prompt').classList.remove('is-solved', 'is-skipped');
   get('country-prompt').hidden = false;
-  get('prompt-kicker').textContent = 'Find this country';
   get('instruction').hidden = false;
   get('question-actions').hidden = false;
   get('next-round').hidden = true;
   get('country-facts').hidden = true;
   get('summary').hidden = true;
-  get('feedback').hidden = true;
-  get('hint-label').textContent = 'Hint';
-  get('show-hint').setAttribute('aria-pressed', 'false');
-  get('announcement').textContent = '';
-  updateProgress();
+  renderGameText();
   resetView();
   updateMapChoices();
-  if (focus) name.focus();
+  if (focus) get('country-name').focus();
 }
 
 function updateProgress() {
   get('score').textContent = game.score;
   get('score-total').textContent = ` / ${roundLength}`;
   get('streak').textContent = game.streak;
-  get('round-label').textContent = game.finished ? 'Quiz results' : `Round ${game.index + 1} of ${roundLength}`;
+  get('round-label').textContent = game.finished ? copy.results : copy.round(game.index + 1, roundLength);
   for (const [index, segment] of progress.entries()) {
     const result = game.results[index];
     segment.className = result ? `is-${result}` : (index === game.index ? 'is-current' : '');
   }
+}
+
+function renderGameText() {
+  updateProgress();
+  if (game.finished) {
+    get('summary-text').textContent = copy.summary(game.score, roundLength);
+    get('announcement').textContent = '';
+    return;
+  }
+
+  const country = game.rounds[game.index];
+  const result = game.results[game.index];
+  const name = countryName(country);
+  get('country-name').textContent = name;
+  get('prompt-kicker').textContent = result ? copy[result] : copy.findCountry;
+  get('hint-label').textContent = game.hint ? copy.hideHint : copy.hint;
+  get('show-hint').setAttribute('aria-pressed', String(game.hint));
+
+  if (!result) {
+    showFeedback();
+    return;
+  }
+
+  const capitalLabel = country.capitals.length > 1 ? copy.capitals : copy.capital;
+  const japaneseCapitals = language === 'ja' ? japanesePlaces[country.id]?.slice(1) : null;
+  const capitals = japaneseCapitals?.length ? japaneseCapitals.join('、') : country.capitals.join(', ');
+  const population = country.population.toLocaleString(language);
+  get('capital-label').textContent = capitalLabel;
+  get('capital').textContent = capitals;
+  get('population').textContent = population;
+  get('population-year').textContent = copy.populationYear(atlas.year);
+  get('next-round').textContent = game.index + 1 === roundLength ? copy.seeResults : copy.next;
+  get('announcement').textContent = copy.answer(result === 'solved', name, capitalLabel, capitals, population, atlas.year);
 }
 
 function randomRounds() {
@@ -283,21 +348,26 @@ function getGuessClue(point, target) {
   const dx = target[0] - point[0];
   const dy = target[1] - point[1];
   const octant = (Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8;
-  const [abbreviation, direction] = compassPoints[octant];
+  const abbreviation = compassPoints[octant];
   const relativeDistance = Math.hypot(dx, dy) / atlas.width;
   const band = distanceBands.find(({ limit }) => relativeDistance <= limit);
-  return { point, angle: octant * 45, abbreviation, direction, band };
+  return { point, angle: octant * 45, abbreviation, band };
 }
 
 function showFeedback() {
   const feedback = get('feedback');
-  const region = game.rounds[game.index].region;
+  const region = copy.regions[game.rounds[game.index].region];
   const wrong = game.wrong;
-  const message = wrong
-    ? `That’s ${wrong.country.name}. Look ${wrong.direction} (${wrong.abbreviation}). ${wrong.band.message}`
-    : `Look in ${region}.`;
-  feedback.hidden = !wrong && !game.hint;
-  feedback.textContent = feedback.hidden ? '' : message;
+  let message = '';
+  if (wrong) {
+    const { country, abbreviation, band } = wrong;
+    message = copy.wrong(countryName(country), copy.directions[abbreviation], abbreviation, copy.distanceMessages[band.id]);
+    guessLabel.textContent = copy.mapClue(abbreviation, copy.distanceLabels[band.id]);
+  } else if (game.hint) {
+    message = copy.areaHint(region);
+  }
+  feedback.hidden = !message;
+  feedback.textContent = message;
   feedback.classList.toggle('is-wrong', Boolean(wrong));
   get('announcement').textContent = feedback.textContent;
 }
@@ -313,8 +383,7 @@ function chooseCountry(country, { keyboard = false, point = country.point } = {}
 
   game.wrong = { country, ...getGuessClue(point, game.rounds[game.index].point) };
   game.streak = 0;
-  showFeedback();
-  updateProgress();
+  renderGameText();
   updateMapChoices();
 }
 
@@ -331,14 +400,6 @@ function finishRound(result, keyboard) {
   }
 
   get('country-prompt').classList.add(`is-${result}`);
-  get('prompt-kicker').textContent = solved ? 'You found it!' : 'Here it is!';
-  const capitalLabel = country.capitals.length > 1 ? 'Capitals' : 'Capital';
-  const capitals = country.capitals.join(', ');
-  get('capital-label').textContent = capitalLabel;
-  get('capital').textContent = capitals;
-  const population = numberFormat.format(country.population);
-  get('population').textContent = population;
-  get('population-year').textContent = `(${atlas.year})`;
   get('instruction').hidden = true;
   get('feedback').hidden = true;
   get('country-facts').hidden = false;
@@ -346,16 +407,14 @@ function finishRound(result, keyboard) {
 
   const next = get('next-round');
   next.hidden = false;
-  next.textContent = game.index + 1 === roundLength ? 'See results' : 'Next country';
 
   if (!isInView(country.point, 0.04) || (country.dot && zoom < 2)) {
     [centerX, centerY] = country.point;
     if (country.dot) zoom = Math.max(zoom, 2.5);
   }
 
-  updateProgress();
+  renderGameText();
   updateMapChoices();
-  get('announcement').textContent = `${solved ? 'You found' : 'The country was'} ${country.name}. ${capitalLabel}: ${capitals}. Population: ${population} in ${atlas.year}.`;
 
   if (keyboard) {
     next.focus();
@@ -440,9 +499,7 @@ get('reset-view').addEventListener('click', resetView);
 get('show-hint').addEventListener('click', () => {
   game.hint = !game.hint;
   game.wrong = null;
-  get('show-hint').setAttribute('aria-pressed', String(game.hint));
-  get('hint-label').textContent = game.hint ? 'Hide hint' : 'Hint';
-  showFeedback();
+  renderGameText();
   updateMapChoices();
 });
 
@@ -461,9 +518,8 @@ get('next-round').addEventListener('click', event => {
   get('country-prompt').hidden = true;
   get('country-facts').hidden = true;
   get('next-round').hidden = true;
-  get('summary-text').textContent = `You found ${game.score} of ${roundLength} countries.`;
   get('summary').hidden = false;
-  updateProgress();
+  renderGameText();
   resetView();
   updateMapChoices();
   get('summary-title').focus();
@@ -472,7 +528,16 @@ get('next-round').addEventListener('click', event => {
 get('play-again').addEventListener('click', () => startGame({ random: true, focus: true }));
 get('restart').addEventListener('click', () => startGame({ focus: true }));
 get('open-help').addEventListener('click', () => get('help-dialog').showModal());
+get('language-toggle').addEventListener('click', () => {
+  setLanguage(language === 'en' ? 'ja' : 'en');
+  try {
+    localStorage.setItem(languagePreference, language);
+  } catch {
+    // The language can still change when browser storage is unavailable.
+  }
+});
 
 drawWorld();
+setLanguage(preferredLanguage());
 startGame();
 new ResizeObserver(updateView).observe(worldMap);

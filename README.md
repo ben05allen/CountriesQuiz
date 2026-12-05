@@ -10,6 +10,8 @@ Atlas Club is a geography game for kids.
 
 The game works offline in a modern browser with no installation or build step.
 
+Use **日本語** in the header to switch to Japanese, or **English** to switch back. You can change languages during a round. The quiz keeps your progress, and the browser remembers your language choice when storage is available.
+
 ### Optional local server
 
 With Python 3 installed, run this command from the `CountriesQuiz` folder.
@@ -33,4 +35,5 @@ Use the zoom buttons and drag to look around. With a keyboard, Tab into the map,
 - The map uses [Natural Earth’s 1:50m Admin 0 country boundaries, version 5.1.2](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson), projected with [D3 Geo](https://github.com/d3/d3-geo).
 - Population figures are from the [World Bank’s 2024 World Development Indicators](https://data.worldbank.org/indicator/SP.POP.TOTL) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game shows the year with each figure.
 - Country names and capitals in `assets/atlas.js` are adapted from [Countries](https://github.com/mledoze/countries) under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+- Japanese place names are adapted from Natural Earth country boundaries and [Populated Places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/), plus references from [Japan’s Ministry of Foreign Affairs](https://www.mofa.go.jp/mofaj/area/index.html). A subset of [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP) keeps the Japanese text available offline.
 - Flags are from [flag-icons](https://github.com/lipis/flag-icons). Font and flag licenses are included in `assets/`.
